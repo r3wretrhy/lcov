@@ -1106,6 +1106,52 @@ if [ 0 != $MALFORMED_RC ] ; then
     exit 1
 fi
 
+# py2lcov: zeroing an uncalled function's def line must also decrement LH
+mkdir -p malformed/py_unhit
+cat > malformed/py_unhit/sample.py <<'EOF'
+def uncalled():
+    return 42
+
+def called():
+    return 1
+EOF
+cat > malformed/py_unhit/cov.xml <<EOF
+<?xml version="1.0" ?>
+<coverage version="7.0">
+  <sources><source>$(pwd)/malformed/py_unhit</source></sources>
+  <packages>
+    <package name=".">
+      <classes>
+        <class name="sample.py" filename="sample.py">
+          <methods/>
+          <lines>
+            <line number="1" hits="1"/>
+            <line number="2" hits="0"/>
+            <line number="4" hits="1"/>
+            <line number="5" hits="1"/>
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>
+EOF
+eval ${PYCOVER} ${PY2LCOV_TOOL} -o malformed/py_unhit/out.info malformed/py_unhit/cov.xml
+if [ 0 != $? ] ; then
+    echo "py2lcov unhit function test failed"
+    exit 1
+fi
+if ! grep -q '^DA:1,0$' malformed/py_unhit/out.info ; then
+    echo "expected uncalled def line to be zeroed (DA:1,0)"
+    cat malformed/py_unhit/out.info
+    exit 1
+fi
+if ! grep -q '^LF:4$' malformed/py_unhit/out.info || ! grep -q '^LH:2$' malformed/py_unhit/out.info ; then
+    echo "expected LF:4 and LH:2 after zeroing uncalled def line"
+    cat malformed/py_unhit/out.info
+    exit 1
+fi
+
 # aggregate the files - as a syntax check
 #  the file contains inconsistent data for 'org/jasig/portal/EntityTypes.java'
 #  function 'mapRow' is declared twice at different locations and
