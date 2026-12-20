@@ -709,4 +709,63 @@ if [[ "x$COVER" != "x" && $LOCAL_COVERAGE == 1 ]] ; then
     ${GENHTML_TOOL} -o pycov $INPUTS --flat --show-navigation --show-proportion --branch $VERSION $ANNOTATE --ignore inconsistent,version
 fi
 
+# async def functions and methods should be derived just like regular def
+cat > async_mod.py << 'EOF'
+async def top_coro():
+    x = 1
+    return x
+
+class Worker:
+    async def run(self):
+        return 2
+
+    async def unused(self):
+        return 3
+EOF
+
+cat > async_mod.xml << EOF
+<?xml version="1.0" ?>
+<coverage version="7.0">
+  <sources>
+    <source>$PWD</source>
+  </sources>
+  <packages>
+    <package name=".">
+      <classes>
+        <class name="async_mod.py" filename="async_mod.py">
+          <methods/>
+          <lines>
+            <line number="1" hits="1"/>
+            <line number="2" hits="1"/>
+            <line number="3" hits="1"/>
+            <line number="5" hits="1"/>
+            <line number="6" hits="1"/>
+            <line number="7" hits="1"/>
+            <line number="9" hits="1"/>
+            <line number="10" hits="0"/>
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>
+EOF
+
+eval $PYCOVER $PY2LCOV_TOOL -o async_mod.info async_mod.xml
+if [ 0 != $? ] ; then
+    echo "py2lcov failed on async def input"
+    if [ 0 == $KEEP_GOING ] ; then
+        exit 1
+    fi
+fi
+for expected in '^FNL:0,1,3$' '^FNA:0,1,top_coro$' '^FNL:1,6,7$' '^FNA:1,1,Worker::run$' '^FNL:2,9,10$' '^FNA:2,0,Worker::unused$' '^FNF:3$' '^FNH:2$' ; do
+    if ! grep -q -E "$expected" async_mod.info ; then
+        echo "missing expected async function entry '$expected' in async_mod.info"
+        if [ 0 == $KEEP_GOING ] ; then
+            exit 1
+        fi
+    fi
+done
+rm -f async_mod.py async_mod.xml async_mod.info
+
 echo "Tests passed"

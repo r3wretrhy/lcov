@@ -580,7 +580,7 @@ and only the branch data is pessimistic.
                                       'hit'   : hit})
 
         # just collect the function/class name - ignore the params
-        parseLine = re.compile(r'(\s*)((def|class)\s+([^\(: \t]+))?')
+        parseLine = re.compile(r'(\s*)((?:async\s+(?=def\s))?(def|class)\s+([^\(: \t]+))?')
 
         # no information about actual branch expressions/branch
         #  coverage - only the percentage and number hit/not hit
