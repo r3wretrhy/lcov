@@ -746,6 +746,8 @@ and only the branch data is pessimistic.
                                     #  hit if the function is not hit
                                     if 0 == hit:
                                         if currentObj['start'] in lineData:
+                                            if lineData[currentObj['start']]:
+                                                totals['line'][1] -= 1
                                             lineData[currentObj['start']] = 0
 
                         prevLine = lineNo
